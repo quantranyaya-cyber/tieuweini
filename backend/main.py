@@ -310,6 +310,7 @@ async def api_download(
     title: str = Query("media", max_length=160),
     ext: str = Query("mp4", max_length=10),
     requires_merge: bool = Query(False),
+    force_h264: bool = Query(False),
 ):
     try:
         safe_source = validate_public_url(url)
@@ -327,9 +328,14 @@ async def api_download(
 
     # Case 1: Direct streamable URL (image, direct video/audio, or progressive yt-dlp URL)
     if safe_direct and not requires_merge:
-        headers = {"User-Agent": MOBILE_USER_AGENT if "douyin" in safe_direct.lower() else DEFAULT_USER_AGENT}
-        if "douyin" in safe_direct.lower():
+        lower_direct = safe_direct.lower()
+        headers = {"User-Agent": MOBILE_USER_AGENT if "douyin" in lower_direct else DEFAULT_USER_AGENT}
+        if "douyin" in lower_direct:
             headers["Referer"] = "https://www.douyin.com/"
+        elif "tiktok" in lower_direct:
+            headers["Referer"] = "https://www.tiktok.com/"
+        elif "bilibili" in lower_direct or "bilivideo" in lower_direct:
+            headers["Referer"] = "https://www.bilibili.com/"
         client = httpx.AsyncClient(follow_redirects=True, timeout=30.0, headers=headers)
         try:
             req = client.build_request("GET", safe_direct)
@@ -337,9 +343,9 @@ async def api_download(
             if upstream.status_code >= 400:
                 await upstream.aclose()
                 await client.aclose()
-                # Fall back to yt-dlp if direct URL rejected (e.g. missing signed headers)
+                # Fall back to yt-dlp if direct URL rejected (e.g. TikTok signed cookies)
                 if format_id and format_id != "direct":
-                    return await _serve_ytdlp_download(safe_source, format_id)
+                    return await _serve_ytdlp_download(safe_source, format_id, force_h264=force_h264)
                 raise HTTPException(status_code=502, detail=f"Nguồn trả về lỗi HTTP {upstream.status_code}.")
 
             media_type = upstream.headers.get("content-type", "application/octet-stream")
@@ -361,12 +367,12 @@ async def api_download(
         except Exception:
             await client.aclose()
             if format_id and format_id != "direct":
-                return await _serve_ytdlp_download(safe_source, format_id)
+                return await _serve_ytdlp_download(safe_source, format_id, force_h264=force_h264)
             raise HTTPException(status_code=502, detail="Không thể tải luồng dữ liệu từ nguồn.")
 
     # Case 2: Use yt-dlp to download/merge into temp file and stream back
     if format_id:
-        return await _serve_ytdlp_download(safe_source, format_id)
+        return await _serve_ytdlp_download(safe_source, format_id, force_h264=force_h264)
 
     raise HTTPException(status_code=400, detail="Thiếu thông tin định dạng hoặc liên kết tải xuống.")
 
@@ -386,10 +392,12 @@ async def _serve_direct_normalized_download(direct_url: str, title: str, ext: st
     )
 
 
-async def _serve_ytdlp_download(source_url: str, format_id: str) -> FileResponse:
+async def _serve_ytdlp_download(source_url: str, format_id: str, force_h264: bool = False) -> FileResponse:
     async with DOWNLOAD_SEMAPHORE:
         try:
-            temp_dir, filepath, filename = await run_in_threadpool(download_with_ytdlp_to_temp, source_url, format_id)
+            temp_dir, filepath, filename = await run_in_threadpool(
+                download_with_ytdlp_to_temp, source_url, format_id, force_h264
+            )
         except ExtractionError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 

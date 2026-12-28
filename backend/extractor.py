@@ -958,7 +958,7 @@ def download_direct_url_to_temp(direct_url: str, title: str = "media", ext: str 
         raise ExtractionError(f"Không thể tải video trực tiếp: {exc}", 502) from exc
 
 
-def download_with_ytdlp_to_temp(url: str, format_id: str) -> Tuple[str, str, str]:
+def download_with_ytdlp_to_temp(url: str, format_id: str, force_h264: bool = False) -> Tuple[str, str, str]:
     """Downloads a format via yt-dlp into a temp dir and ensures H.264 MP4 compatibility."""
     validate_public_url(url)
     temp_dir = tempfile.mkdtemp(prefix="mediadl_")
@@ -998,8 +998,8 @@ def download_with_ytdlp_to_temp(url: str, format_id: str) -> Tuple[str, str, str
                         raise ExtractionError("Không tạo được tệp tải xuống.", 500)
                     filepath = max(files, key=os.path.getsize)
 
-                # Guarantee H.264 + AAC MP4 for video downloads (never HEVC!)
-                if ffmpeg_path:
+                # Only transcode HEVC/VP9/AV1 -> H.264 when force_h264 is enabled (keeps cloud downloads fast!)
+                if ffmpeg_path and force_h264:
                     filepath = _ensure_h264_mp4(ffmpeg_path, filepath, temp_dir)
 
                 ext = os.path.splitext(filepath)[1].lstrip(".") or "mp4"

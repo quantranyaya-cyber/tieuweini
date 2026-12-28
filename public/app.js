@@ -553,8 +553,10 @@
       if (payload && payload.direct_url && payload.requires_merge && !forceH264) {
         const fastQs = new URLSearchParams();
         fastQs.set("url", payload.url);
+        if (payload.format_id) fastQs.set("format_id", payload.format_id);
         fastQs.set("direct_url", payload.direct_url);
         fastQs.set("ext", payload.ext || "mp4");
+        fastQs.set("force_h264", "false");
         triggerNativeBrowserDownload(apiUrl(`/api/download?${fastQs.toString()}`));
         return;
       }
