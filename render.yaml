@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: clipdrop-downloader
+    name: tieuweini
     runtime: docker
     plan: free
     healthCheckPath: /api/health
