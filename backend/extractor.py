@@ -516,7 +516,7 @@ def _build_formats_from_info(info: Dict[str, Any], ffmpeg_ok: bool) -> Tuple[Lis
         size_text = f"~{format_bytes(total_size)}" if (total_size and estimated) else format_bytes(total_size)
 
         out_ext = "mp4" if needs_processing else (f.get("ext") or "mp4").lower()
-        dl_format_id = fid if is_progressive else f"{fid}+bestaudio/best"
+        dl_format_id = fid if is_progressive else f"{fid}+bestaudio[ext=m4a]/{fid}+bestaudio[acodec^=mp4a]/{fid}+bestaudio/best"
 
         if is_h264 and is_progressive and audio_is_aac:
             note = "MP4 (H.264) • Tương thích mọi máy"
@@ -896,20 +896,24 @@ def _ensure_h264_mp4(ffmpeg_path: str, filepath: str, temp_dir: str) -> str:
     if is_video_h264:
         cmd += ["-c:v", "copy"]
     else:
-        ff_threads = os.getenv("FFMPEG_THREADS", "2")
-        cmd += ["-c:v", "libx264", "-preset", "superfast", "-crf", "20", "-pix_fmt", "yuv420p", "-threads", ff_threads]
+        ff_threads = os.getenv("FFMPEG_THREADS", "1")
+        ff_preset = os.getenv("FFMPEG_PRESET", "ultrafast")
+        cmd += ["-c:v", "libx264", "-preset", ff_preset, "-crf", "22", "-pix_fmt", "yuv420p", "-threads", ff_threads]
 
     if a_codec is not None:
         if is_audio_ok:
             cmd += ["-c:a", "copy"]
         else:
-            cmd += ["-c:a", "aac", "-b:a", "192k"]
+            cmd += ["-c:a", "aac", "-b:a", "128k"]
 
     cmd += ["-movflags", "+faststart", out_path]
 
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-    if proc.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 0:
-        return out_path
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=75)
+        if proc.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 0:
+            return out_path
+    except subprocess.TimeoutExpired:
+        return filepath
     return filepath
 
 

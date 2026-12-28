@@ -513,8 +513,11 @@
     if (labelEl) labelEl.textContent = "Đang xử lý...";
     clearError();
 
+    const dlController = new AbortController();
+    const dlTimeout = setTimeout(() => dlController.abort(), 90000);
+
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: dlController.signal });
       const ct = (res.headers.get("content-type") || "").toLowerCase();
       if (!res.ok || ct.includes("application/json")) {
         const errBody = await res.json().catch(() => ({}));
@@ -532,8 +535,13 @@
       link.remove();
       setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
     } catch (err) {
-      showError(err.message || "Không thể tải tệp này. Vui lòng thử lại.");
+      if (err && err.name === "AbortError") {
+        showError("Quá thời gian xử lý video trên máy chủ (90 giây). Hãy thử chọn chất lượng thấp hơn hoặc thử lại.");
+      } else {
+        showError(err.message || "Không thể tải tệp này. Vui lòng thử lại.");
+      }
     } finally {
+      clearTimeout(dlTimeout);
       btn.disabled = false;
       if (labelEl) labelEl.textContent = originalText;
     }
