@@ -5,3 +5,4 @@ __pycache__/
 .env
 .firebase/
 firebase-debug.log
+deploy_hf.ps1
