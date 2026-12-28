@@ -564,7 +564,22 @@
       return;
     }
 
-    // Fast path 2: Real-time FFmpeg streaming merge -> opens Chrome Save As IMMEDIATELY (<0.3s)
+    // When forceH264 is ON for single-stream platforms (e.g. TikTok/Douyin HEVC), route through
+    // /api/download?requires_merge=true&force_h264=true so yt-dlp fetches with full cookies (no 0-byte 403!)
+    // and converts HEVC -> H.264 cleanly.
+    if (forceH264 && payload && !payload.audio_url) {
+      const convQs = new URLSearchParams();
+      convQs.set("url", payload.url);
+      if (payload.format_id) convQs.set("format_id", payload.format_id);
+      if (payload.direct_url) convQs.set("direct_url", payload.direct_url);
+      convQs.set("ext", "mp4");
+      convQs.set("requires_merge", "true");
+      convQs.set("force_h264", "true");
+      triggerNativeBrowserDownload(apiUrl(`/api/download?${convQs.toString()}`));
+      return;
+    }
+
+    // Fast path 2: Real-time FFmpeg streaming merge (DASH video+audio) -> opens Chrome Save As IMMEDIATELY (<0.3s)
     // Uses -c copy when forceH264 is OFF (10x-15x faster on Render Free), or libx264 when forceH264 is ON.
     if (payload.direct_url) {
       const qs = new URLSearchParams();
