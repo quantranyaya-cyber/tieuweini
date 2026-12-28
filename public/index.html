@@ -199,20 +199,28 @@
         </div>
       </div>
 
-      <!-- Format Category Tabs -->
+      <!-- Format Category Tabs + Speed/HEVC Toggle -->
       <div class="tabs-bar" role="tablist" aria-label="Loại tệp tải xuống">
-        <button type="button" class="tab-btn" role="tab" id="tab-video" data-tab="video" aria-selected="true" aria-controls="panel-video">
-          <span>Video</span>
-          <span class="tab-count" id="count-video">0</span>
-        </button>
-        <button type="button" class="tab-btn" role="tab" id="tab-audio" data-tab="audio" aria-selected="false" aria-controls="panel-audio">
-          <span>Âm thanh</span>
-          <span class="tab-count" id="count-audio">0</span>
-        </button>
-        <button type="button" class="tab-btn" role="tab" id="tab-image" data-tab="image" aria-selected="false" aria-controls="panel-image">
-          <span>Ảnh</span>
-          <span class="tab-count" id="count-image">0</span>
-        </button>
+        <div class="tabs-group">
+          <button type="button" class="tab-btn" role="tab" id="tab-video" data-tab="video" aria-selected="true" aria-controls="panel-video">
+            <span>Video</span>
+            <span class="tab-count" id="count-video">0</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" id="tab-audio" data-tab="audio" aria-selected="false" aria-controls="panel-audio">
+            <span>Âm thanh</span>
+            <span class="tab-count" id="count-audio">0</span>
+          </button>
+          <button type="button" class="tab-btn" role="tab" id="tab-image" data-tab="image" aria-selected="false" aria-controls="panel-image">
+            <span>Ảnh</span>
+            <span class="tab-count" id="count-image">0</span>
+          </button>
+        </div>
+
+        <label class="hevc-toggle" title="Tắt = Tải siêu tốc (không nén lại CPU). Bật = Chuyển sang H.264 nếu Windows Media Player báo lỗi HEVC.">
+          <input type="checkbox" id="toggle-force-h264" />
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span class="toggle-text">Chống lỗi HEVC (H.264)</span>
+        </label>
       </div>
 
       <!-- Panels -->

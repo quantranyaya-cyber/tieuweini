@@ -153,6 +153,7 @@ async def api_stream_merge(
     video_url: str = Query(..., min_length=4, max_length=4096),
     audio_url: Optional[str] = Query(None, max_length=4096),
     is_h264: bool = Query(True),
+    force_h264: bool = Query(False),
     mobile_ua: bool = Query(False),
 ):
     """Real-time fragmented MP4 streaming via FFmpeg: opens browser Save As immediately with zero temp files."""
@@ -178,14 +179,21 @@ async def api_stream_merge(
     if safe_audio:
         cmd += ["-user_agent", ua, "-i", safe_audio]
 
-    if is_h264:
+    # Fast mode (default): zero video re-encoding (-c:v copy) for 10x-15x faster cloud downloads.
+    # Only transcode with libx264 when user explicitly enables force_h264 AND source is not H.264.
+    if (not force_h264) or is_h264:
         cmd += ["-c:v", "copy"]
     else:
         ff_threads = os.getenv("FFMPEG_THREADS", "1")
         ff_preset = os.getenv("FFMPEG_PRESET", "ultrafast")
         cmd += ["-c:v", "libx264", "-preset", ff_preset, "-crf", "22", "-pix_fmt", "yuv420p", "-threads", ff_threads]
 
-    cmd += ["-c:a", "aac", "-b:a", "128k"]
+    # Copy audio directly when not forcing transcode (saves extra CPU on 0.1 vCPU free tier)
+    if not force_h264:
+        cmd += ["-c:a", "copy"]
+    else:
+        cmd += ["-c:a", "aac", "-b:a", "128k"]
+
     if safe_audio:
         cmd += ["-map", "0:v:0", "-map", "1:a:0", "-shortest"]
 

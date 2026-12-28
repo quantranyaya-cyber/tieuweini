@@ -625,11 +625,75 @@ code {
 /* Tabs */
 .tabs-bar {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   border-bottom: 1px solid var(--color-border-strong);
   padding-bottom: 12px;
   margin-bottom: 16px;
+}
+
+.tabs-group {
+  display: flex;
+  gap: 8px;
   overflow-x: auto;
+}
+
+.hevc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.hevc-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-track {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--color-border-strong);
+  transition: background-color 160ms ease;
+  flex-shrink: 0;
+}
+
+.toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 160ms ease;
+}
+
+.hevc-toggle input:checked + .toggle-track {
+  background: var(--color-primary);
+}
+
+.hevc-toggle input:checked + .toggle-track::after {
+  transform: translateX(14px);
+}
+
+.hevc-toggle input:checked ~ .toggle-text {
+  color: var(--color-foreground);
 }
 
 .tab-btn {

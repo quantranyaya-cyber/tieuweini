@@ -42,6 +42,7 @@
     iconMoon: document.getElementById("icon-moon"),
     iconSun: document.getElementById("icon-sun"),
     btnApiSettings: document.getElementById("btn-api-settings"),
+    toggleForceH264: document.getElementById("toggle-force-h264"),
     apiModal: document.getElementById("api-modal"),
     btnCloseModal: document.getElementById("btn-close-modal"),
     apiBaseInput: document.getElementById("api-base-input"),
@@ -544,18 +545,31 @@
 
     clearError();
 
-    // Fast path 1: direct streamable media (progressive MP4, audio, image) -> immediate native Chrome Save As & Downloads!
-    if (!payload || !payload.requires_merge) {
+    const forceH264 = Boolean(els.toggleForceH264 && els.toggleForceH264.checked);
+
+    // Fast path 1: direct streamable media (progressive MP4, audio, image, or Douyin when forceH264 is OFF)
+    // -> pure CDN stream, 0ms FFmpeg overhead, immediate Chrome Save As!
+    if (!payload || (!payload.audio_url && (!forceH264 || !payload.requires_merge))) {
+      if (payload && payload.direct_url && payload.requires_merge && !forceH264) {
+        const fastQs = new URLSearchParams();
+        fastQs.set("url", payload.url);
+        fastQs.set("direct_url", payload.direct_url);
+        fastQs.set("ext", payload.ext || "mp4");
+        triggerNativeBrowserDownload(apiUrl(`/api/download?${fastQs.toString()}`));
+        return;
+      }
       triggerNativeBrowserDownload(directHref);
       return;
     }
 
-    // Fast path 2: Real-time FFmpeg streaming merge -> opens Chrome Save As IMMEDIATELY (<0.3s) and streams into Downloads!
+    // Fast path 2: Real-time FFmpeg streaming merge -> opens Chrome Save As IMMEDIATELY (<0.3s)
+    // Uses -c copy when forceH264 is OFF (10x-15x faster on Render Free), or libx264 when forceH264 is ON.
     if (payload.direct_url) {
       const qs = new URLSearchParams();
       qs.set("video_url", payload.direct_url);
       if (payload.audio_url) qs.set("audio_url", payload.audio_url);
       qs.set("is_h264", payload.is_h264 ? "true" : "false");
+      qs.set("force_h264", forceH264 ? "true" : "false");
       if (payload.format_id === "douyin_direct") qs.set("mobile_ua", "true");
       triggerNativeBrowserDownload(apiUrl(`/api/stream-merge?${qs.toString()}`));
       return;

@@ -1,0 +1,6 @@
+{$DOMAIN} {
+    encode gzip
+    reverse_proxy weini:7860 {
+        flush_interval -1
+    }
+}
