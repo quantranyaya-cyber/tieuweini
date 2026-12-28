@@ -38,12 +38,15 @@ def test_ssrf_blocks_localhost_and_private_ips():
 
 
 def test_format_helpers():
+    import re
+
     assert format_bytes(None) == "Không rõ"
     assert format_bytes(512) == "512 B"
     assert format_bytes(1024 * 1024 * 5) == "5.0 MB"
     assert format_duration(65) == "1:05"
     assert format_duration(3661) == "1:01:01"
-    assert sanitize_filename('My Video: "Test" / 2026?', "MP4") == "My Video Test 2026.mp4"
+    generated = sanitize_filename('My Video: "Test" / 2026?', "MP4")
+    assert re.fullmatch(r"weini\d{6}\.mp4", generated) is not None
 
 
 def test_inspect_dash_8k_4k_2k_1080p_720p_youtube():

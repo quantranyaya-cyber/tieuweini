@@ -1,11 +1,14 @@
 import asyncio
 import glob
 import os
+import secrets
 import shutil
+import subprocess
 import tempfile
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional, Tuple
 from urllib.parse import quote
 
 import httpx
@@ -13,6 +16,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
@@ -22,6 +26,7 @@ from backend.extractor import (
     ExtractionError,
     download_direct_url_to_temp,
     download_with_ytdlp_to_temp,
+    get_ffmpeg_path,
     inspect_media_url,
     is_ffmpeg_available,
     sanitize_filename,
@@ -37,8 +42,31 @@ MAX_CONCURRENT_INSPECTS = max(2, int(os.getenv("MAX_CONCURRENT_INSPECTS", "12"))
 DOWNLOAD_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_DOWNLOADS)
 INSPECT_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_INSPECTS)
 
+# Short-lived prepared downloads: token -> (temp_dir, filepath, filename, created_ts)
+PREPARED_FILES: Dict[str, Tuple[str, str, str, float]] = {}
+PREPARED_TTL_SECONDS = 300
+
+
+class PrepareDownloadRequest(BaseModel):
+    url: str
+    format_id: Optional[str] = None
+    direct_url: Optional[str] = None
+    title: str = "media"
+    ext: str = "mp4"
+    requires_merge: bool = False
+
+
+def _cleanup_expired_prepared() -> None:
+    now = time.time()
+    expired = [k for k, v in list(PREPARED_FILES.items()) if now - v[3] > PREPARED_TTL_SECONDS]
+    for k in expired:
+        entry = PREPARED_FILES.pop(k, None)
+        if entry:
+            shutil.rmtree(entry[0], ignore_errors=True)
+
 
 def _cleanup_orphan_temp_dirs() -> None:
+    PREPARED_FILES.clear()
     tmp_root = tempfile.gettempdir()
     for path in glob.glob(os.path.join(tmp_root, "mediadl_*")):
         shutil.rmtree(path, ignore_errors=True)
@@ -120,6 +148,152 @@ async def api_proxy_image(url: str = Query(..., min_length=4, max_length=2048)):
         raise HTTPException(status_code=502, detail=f"Không thể tải ảnh xem trước: {exc}") from exc
 
 
+@app.get("/api/stream-merge")
+async def api_stream_merge(
+    video_url: str = Query(..., min_length=4, max_length=4096),
+    audio_url: Optional[str] = Query(None, max_length=4096),
+    is_h264: bool = Query(True),
+    mobile_ua: bool = Query(False),
+):
+    """Real-time fragmented MP4 streaming via FFmpeg: opens browser Save As immediately with zero temp files."""
+    ffmpeg_path = get_ffmpeg_path()
+    if not ffmpeg_path:
+        raise HTTPException(status_code=503, detail="Máy chủ chưa có FFmpeg để ghép video.")
+
+    try:
+        safe_video = validate_public_url(video_url)
+        safe_audio = validate_public_url(audio_url) if audio_url else None
+    except ExtractionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    ua = MOBILE_USER_AGENT if mobile_ua else DEFAULT_USER_AGENT
+    filename = sanitize_filename("", "mp4")
+    disposition = f'attachment; filename="{filename}"'
+
+    cmd = [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-user_agent", ua]
+    if mobile_ua:
+        cmd += ["-headers", "Referer: https://www.douyin.com/\r\n"]
+    cmd += ["-i", safe_video]
+
+    if safe_audio:
+        cmd += ["-user_agent", ua, "-i", safe_audio]
+
+    if is_h264:
+        cmd += ["-c:v", "copy"]
+    else:
+        ff_threads = os.getenv("FFMPEG_THREADS", "1")
+        ff_preset = os.getenv("FFMPEG_PRESET", "ultrafast")
+        cmd += ["-c:v", "libx264", "-preset", ff_preset, "-crf", "22", "-pix_fmt", "yuv420p", "-threads", ff_threads]
+
+    cmd += ["-c:a", "aac", "-b:a", "128k"]
+    if safe_audio:
+        cmd += ["-map", "0:v:0", "-map", "1:a:0", "-shortest"]
+
+    cmd += ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]
+
+    def stream_ffmpeg():
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            bufsize=65536,
+        )
+        try:
+            assert proc.stdout is not None
+            while True:
+                chunk = proc.stdout.read(65536)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            try:
+                if proc.stdout:
+                    proc.stdout.close()
+            except Exception:
+                pass
+            if proc.poll() is None:
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=3)
+                except Exception:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+
+    return StreamingResponse(
+        stream_ffmpeg(),
+        media_type="video/mp4",
+        headers={"Content-Disposition": disposition},
+    )
+
+
+@app.post("/api/prepare-download")
+async def api_prepare_download(payload: PrepareDownloadRequest):
+    """Prepare a merged/H.264-normalized file on disk and return a one-time native browser download URL."""
+    _cleanup_expired_prepared()
+    try:
+        safe_source = validate_public_url(payload.url)
+        safe_direct = validate_public_url(payload.direct_url) if payload.direct_url else None
+    except ExtractionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    async with DOWNLOAD_SEMAPHORE:
+        try:
+            if safe_direct and payload.format_id == "douyin_direct":
+                temp_dir, filepath, filename = await run_in_threadpool(
+                    download_direct_url_to_temp, safe_direct, payload.title, payload.ext
+                )
+            elif payload.format_id:
+                temp_dir, filepath, filename = await run_in_threadpool(
+                    download_with_ytdlp_to_temp, safe_source, payload.format_id
+                )
+            else:
+                raise HTTPException(status_code=400, detail="Thiếu thông tin định dạng để tải xuống.")
+        except ExtractionError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    token = secrets.token_urlsafe(16)
+    PREPARED_FILES[token] = (temp_dir, filepath, filename, time.time())
+    return {
+        "download_url": f"/api/file/{token}",
+        "filename": filename,
+    }
+
+
+@app.get("/api/file/{token}")
+async def api_serve_prepared_file(token: str):
+    """Stream a prepared file directly to the browser's native Downloads manager and delete temp dir after."""
+    entry = PREPARED_FILES.pop(token, None)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Liên kết tải đã hết hạn hoặc đã được sử dụng.")
+    temp_dir, filepath, filename, _ = entry
+    if not os.path.exists(filepath):
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        raise HTTPException(status_code=404, detail="Không tìm thấy tệp tải xuống.")
+
+    ext = os.path.splitext(filename)[1].lower()
+    mime_map = {
+        ".mp4": "video/mp4",
+        ".webm": "video/webm",
+        ".mov": "video/quicktime",
+        ".m4a": "audio/mp4",
+        ".mp3": "audio/mpeg",
+        ".ogg": "audio/ogg",
+        ".wav": "audio/wav",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }
+    return FileResponse(
+        path=filepath,
+        filename=filename,
+        media_type=mime_map.get(ext, "application/octet-stream"),
+        background=BackgroundTask(shutil.rmtree, temp_dir, True),
+    )
+
+
 @app.get("/api/download")
 async def api_download(
     url: str = Query(..., min_length=4, max_length=2048, description="Original webpage URL or direct media URL"),
@@ -167,7 +341,7 @@ async def api_download(
 
             async def iter_stream():
                 try:
-                    async for chunk in upstream.aiter_bytes(chunk_size=65536):
+                    async for chunk in upstream.aiter_bytes(chunk_size=131072):
                         yield chunk
                 finally:
                     await upstream.aclose()

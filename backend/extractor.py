@@ -3,6 +3,7 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -86,13 +87,11 @@ def format_duration(seconds: Optional[float]) -> Optional[str]:
     return f"{minutes}:{secs:02d}"
 
 
-def sanitize_filename(name: str, ext: str = "mp4") -> str:
-    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", name or "media").strip()
-    cleaned = re.sub(r"\s+", " ", cleaned)[:90].strip(" .")
-    if not cleaned:
-        cleaned = "media"
+def sanitize_filename(name: str = "", ext: str = "mp4") -> str:
+    """Generate a clean, short WEINI filename like weini482915.mp4."""
     safe_ext = re.sub(r"[^a-zA-Z0-9]+", "", ext or "mp4").lower()[:8] or "mp4"
-    return f"{cleaned}.{safe_ext}"
+    digits = "".join(str(secrets.randbelow(10)) for _ in range(6))
+    return f"weini{digits}.{safe_ext}"
 
 
 def extract_url_from_text(raw_text: str) -> str:
@@ -424,7 +423,7 @@ def _probe_content_length(url: str, extra_headers: Optional[Dict[str, str]] = No
     if extra_headers:
         headers.update({k: v for k, v in extra_headers.items() if isinstance(k, str) and isinstance(v, str)})
     try:
-        with httpx.Client(follow_redirects=True, timeout=2.5, headers=headers) as client:
+        with httpx.Client(follow_redirects=True, timeout=1.5, headers=headers) as client:
             resp = client.head(url)
             if resp.status_code < 400:
                 cl = resp.headers.get("content-length")
@@ -500,30 +499,41 @@ def _build_formats_from_info(info: Dict[str, Any], ffmpeg_ok: bool) -> Tuple[Lis
         fid = str(f.get("format_id") or "")
         codec_prio, codec_label, is_h264 = _codec_info(f.get("vcodec") or "", fid)
         acodec = (f.get("acodec") or "").lower()
-        audio_is_aac = "mp4a" in acodec or "aac" in acodec or "mp3" in acodec
+        audio_is_aac = (not acodec) or acodec == "none" or "mp4a" in acodec or "aac" in acodec or "mp3" in acodec
+        is_hevc_or_incompatible = codec_prio == 0 or ("vp9" in (f.get("vcodec") or "").lower()) or ("av01" in (f.get("vcodec") or "").lower())
 
-        needs_processing = (not is_progressive) or (ffmpeg_ok and (not is_h264 or not audio_is_aac))
+        # Fast path: stream progressive MP4 directly if it's NOT known HEVC/VP9/AV1
+        needs_processing = (not is_progressive) or (ffmpeg_ok and (is_hevc_or_incompatible or not audio_is_aac))
 
-        exact_size = f.get("filesize") or f.get("filesize_approx")
+        v_size = f.get("filesize") or f.get("filesize_approx")
         estimated = False
-        if not exact_size:
+        if not v_size:
             est = _estimate_size_from_bitrate(f, duration)
             if est:
-                exact_size = est
+                v_size = est
                 estimated = True
 
-        total_size = (exact_size + best_audio_size) if (not is_progressive and exact_size) else exact_size
+        total_size = (v_size + best_audio_size) if (not is_progressive and v_size) else v_size
         size_text = f"~{format_bytes(total_size)}" if (total_size and estimated) else format_bytes(total_size)
 
         out_ext = "mp4" if needs_processing else (f.get("ext") or "mp4").lower()
         dl_format_id = fid if is_progressive else f"{fid}+bestaudio[ext=m4a]/{fid}+bestaudio[acodec^=mp4a]/{fid}+bestaudio/best"
 
-        if is_h264 and is_progressive and audio_is_aac:
-            note = "MP4 (H.264) • Tương thích mọi máy"
-        elif needs_processing:
-            note = "MP4 (H.264 chuẩn) • Không lỗi HEVC"
+        if not needs_processing:
+            note = "Tải siêu nhanh • MP4 chuẩn"
+        elif is_h264 and not is_progressive:
+            note = "Ghép nhanh HD • MP4 (H.264)"
         else:
-            note = f"{codec_label} • Có sẵn âm thanh"
+            note = "MP4 (H.264 chuẩn) • Không lỗi HEVC"
+
+        # Prefer m4a/aac audio track for zero-reencode stream merging
+        best_aac_audio = None
+        for af in audio_only:
+            ac = (af.get("acodec") or "").lower()
+            if (af.get("ext") or "").lower() == "m4a" or "mp4a" in ac or "aac" in ac:
+                if best_aac_audio is None or (af.get("abr") or af.get("tbr") or 0) > (best_aac_audio.get("abr") or best_aac_audio.get("tbr") or 0):
+                    best_aac_audio = af
+        chosen_audio = best_aac_audio or best_audio
 
         option = FormatOption(
             format_id=dl_format_id,
@@ -537,7 +547,9 @@ def _build_formats_from_info(info: Dict[str, Any], ffmpeg_ok: bool) -> Tuple[Lis
             has_audio=True,
             has_video=True,
             requires_merge=needs_processing,
-            direct_url=None if needs_processing else f.get("url"),
+            direct_url=f.get("url"),
+            audio_url=(chosen_audio.get("url") if (not is_progressive and chosen_audio) else None),
+            is_h264=(is_h264 or not is_hevc_or_incompatible),
             note=note,
         )
 
@@ -746,6 +758,7 @@ def _inspect_douyin(url: str) -> InspectResponse:
                         has_video=True,
                         requires_merge=ffmpeg_ok,
                         direct_url=clean_url,
+                        is_h264=False,
                         note="MP4 (H.264 chuẩn) • Không lỗi HEVC" if ffmpeg_ok else "MP4 gốc không logo",
                     )
                 )
@@ -958,7 +971,8 @@ def download_with_ytdlp_to_temp(url: str, format_id: str) -> Tuple[str, str, str
         "format": format_id or "best",
         "outtmpl": outtmpl,
         "noplaylist": True,
-        "socket_timeout": 25,
+        "socket_timeout": 20,
+        "concurrent_fragment_downloads": 8,
         "retries": 3,
         "extractor_retries": 3,
         "fragment_retries": 3,

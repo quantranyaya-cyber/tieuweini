@@ -19,6 +19,8 @@ class FormatOption(BaseModel):
     has_video: bool = True
     requires_merge: bool = False
     direct_url: Optional[str] = None
+    audio_url: Optional[str] = None
+    is_h264: bool = True
     note: Optional[str] = None
 
 

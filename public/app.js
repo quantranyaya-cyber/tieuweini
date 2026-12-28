@@ -192,7 +192,20 @@
           .filter(Boolean)
           .join(" • ");
 
-        const fallbackFilename = `${(title || "media").replace(/[<>:"/\\|?*]+/g, " ").trim().slice(0, 80) || "media"}.${item.ext || "mp4"}`;
+        const shortRand = String(Math.floor(100000 + Math.random() * 900000));
+        const fallbackFilename = `weini${shortRand}.${item.ext || "mp4"}`;
+        const payloadAttr = escapeHtml(
+          JSON.stringify({
+            url: sourceUrl,
+            format_id: item.format_id,
+            direct_url: item.direct_url || null,
+            audio_url: item.audio_url || null,
+            is_h264: item.is_h264 !== false,
+            title,
+            ext: item.ext || "mp4",
+            requires_merge: Boolean(item.requires_merge),
+          })
+        );
 
         return `
           <div class="format-row">
@@ -203,7 +216,7 @@
             </div>
             <div class="format-right">
               <span class="filesize-label">${escapeHtml(item.filesize_text || "Không rõ")}</span>
-              <button type="button" class="btn-download" data-download-url="${escapeHtml(href)}" data-filename="${escapeHtml(fallbackFilename)}">
+              <button type="button" class="btn-download" data-download-url="${escapeHtml(href)}" data-payload="${payloadAttr}" data-filename="${escapeHtml(fallbackFilename)}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="7 10 12 15 17 10" />
@@ -235,7 +248,8 @@
         const meta = [img.ext ? img.ext.toUpperCase() : "JPG", img.filesize_text !== "Không rõ" ? img.filesize_text : null]
           .filter(Boolean)
           .join(" • ");
-        const imgFilename = `${(images.length > 1 ? `${title}-${idx + 1}` : title).replace(/[<>:"/\\|?*]+/g, " ").trim().slice(0, 80) || "image"}.${img.ext || "jpg"}`;
+        const shortRand = String(Math.floor(100000 + Math.random() * 900000));
+        const imgFilename = `weini${shortRand}.${img.ext || "jpg"}`;
         return `
           <article class="image-card">
             <div class="image-preview-box">
@@ -502,38 +516,72 @@
     return fallbackName || "media.mp4";
   }
 
-  async function handleDownloadClick(btn) {
-    const url = btn.dataset.downloadUrl;
-    const fallbackName = btn.dataset.filename || "media.mp4";
-    if (!url || btn.disabled) return;
+  function triggerNativeBrowserDownload(downloadUrl) {
+    // Navigate via hidden link WITHOUT download attribute so Content-Disposition triggers
+    // Chrome's native Save As + Downloads manager immediately (streaming to disk, no RAM blob wait).
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.rel = "noopener";
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
 
+  async function handleDownloadClick(btn) {
+    const directHref = btn.dataset.downloadUrl;
+    const rawPayload = btn.dataset.payload;
+    if (!directHref || btn.disabled) return;
+
+    let payload = null;
+    if (rawPayload) {
+      try {
+        payload = JSON.parse(rawPayload);
+      } catch {
+        payload = null;
+      }
+    }
+
+    clearError();
+
+    // Fast path 1: direct streamable media (progressive MP4, audio, image) -> immediate native Chrome Save As & Downloads!
+    if (!payload || !payload.requires_merge) {
+      triggerNativeBrowserDownload(directHref);
+      return;
+    }
+
+    // Fast path 2: Real-time FFmpeg streaming merge -> opens Chrome Save As IMMEDIATELY (<0.3s) and streams into Downloads!
+    if (payload.direct_url) {
+      const qs = new URLSearchParams();
+      qs.set("video_url", payload.direct_url);
+      if (payload.audio_url) qs.set("audio_url", payload.audio_url);
+      qs.set("is_h264", payload.is_h264 ? "true" : "false");
+      if (payload.format_id === "douyin_direct") qs.set("mobile_ua", "true");
+      triggerNativeBrowserDownload(apiUrl(`/api/stream-merge?${qs.toString()}`));
+      return;
+    }
+
+    // Fallback: prepare on server if no direct_url available
     const labelEl = btn.querySelector(".dl-label");
     const originalText = labelEl ? labelEl.textContent : "Tải xuống";
     btn.disabled = true;
-    if (labelEl) labelEl.textContent = "Đang xử lý...";
-    clearError();
+    if (labelEl) labelEl.textContent = "Đang ghép HD...";
 
     const dlController = new AbortController();
     const dlTimeout = setTimeout(() => dlController.abort(), 90000);
 
     try {
-      const res = await fetch(url, { signal: dlController.signal });
-      const ct = (res.headers.get("content-type") || "").toLowerCase();
-      if (!res.ok || ct.includes("application/json")) {
-        const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.detail || `Tải xuống thất bại (HTTP ${res.status}). Vui lòng thử lại.`);
+      const res = await fetch(apiUrl("/api/prepare-download"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: dlController.signal,
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.download_url) {
+        throw new Error(body.detail || `Xử lý video thất bại (HTTP ${res.status}). Vui lòng thử lại.`);
       }
-
-      const blob = await res.blob();
-      const filename = parseFilenameFromHeader(res.headers.get("content-disposition"), fallbackName);
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+      triggerNativeBrowserDownload(apiUrl(body.download_url));
     } catch (err) {
       if (err && err.name === "AbortError") {
         showError("Quá thời gian xử lý video trên máy chủ (90 giây). Hãy thử chọn chất lượng thấp hơn hoặc thử lại.");

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WEINI — Tải Video &amp; Ảnh Đa Nền Tảng</title>
-  <meta name="description" content="WEINI — Xem trước thumbnail, thời lượng, dung lượng và tải nhanh video, âm thanh, ảnh chất lượng cao từ nhiều nền tảng." />
+  <meta name="description" content="WEINI — Xem trước thumbnail, thời lượng, dung lượng và tải nhanh video 4K/8K, âm thanh, ảnh từ YouTube, TikTok, Douyin, Facebook, Instagram, X, Bilibili." />
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,6 +14,8 @@
 </head>
 <body>
   <a class="skip-link" href="#main-content">Chuyển đến nội dung chính</a>
+
+  <div class="bg-glow" aria-hidden="true"></div>
 
   <header class="site-header">
     <div class="container header-inner">
@@ -25,18 +27,17 @@
         </span>
       </a>
 
+      <nav class="header-nav" aria-label="Điều hướng nhanh">
+        <a href="#how-it-works" class="nav-link">Cách dùng</a>
+        <a href="#features" class="nav-link">Tính năng</a>
+        <a href="#faq" class="nav-link">Hỏi đáp</a>
+      </nav>
+
       <div class="header-actions">
         <span id="server-status" class="status-pill status-checking" role="status" aria-live="polite">
           <span class="status-dot" aria-hidden="true"></span>
           <span class="status-label">Đang kết nối...</span>
         </span>
-
-        <button type="button" id="btn-api-settings" class="icon-btn" aria-label="Cấu hình máy chủ Backend" title="Cấu hình Backend API">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
-        </button>
 
         <button type="button" id="btn-theme" class="icon-btn" aria-label="Chuyển giao diện sáng hoặc tối" title="Chuyển Sáng / Tối">
           <svg id="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -62,17 +63,17 @@
     <!-- Hero Section -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-badge">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
         </svg>
-        <span>Xem trước thumbnail, thời lượng &amp; dung lượng tức thì</span>
+        <span>Tải siêu nhanh • Chuẩn MP4 H.264 • Riêng tư từng thiết bị</span>
       </div>
 
       <h1 id="hero-title" class="hero-title">
         Tải Video &amp; Ảnh <span class="text-gradient">Đa Nền Tảng</span>
       </h1>
       <p class="hero-subtitle">
-        Dán liên kết công khai từ YouTube, TikTok, Facebook, Instagram, X, Pinterest, Reddit hoặc link ảnh/video trực tiếp để xem trước chi tiết và tải xuống nhanh chóng.
+        Dán liên kết từ trình duyệt hoặc chuỗi chia sẻ từ app điện thoại để xem trước thumbnail, thời lượng, dung lượng và tải ngay tệp gọn <code>weini*.mp4</code> không lỗi HEVC.
       </p>
 
       <!-- URL Form -->
@@ -88,10 +89,11 @@
           <input
             id="url-input"
             name="url"
-            type="url"
+            type="text"
+            inputmode="url"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Dán link video hoặc ảnh vào đây (https://...)"
+            placeholder="Dán link video, ảnh hoặc chuỗi chia sẻ từ app (TikTok, Douyin, YouTube, Facebook...)"
             required
           />
           <button type="button" id="btn-clear" class="input-action-btn hidden" aria-label="Xóa đường dẫn">
@@ -134,9 +136,9 @@
         <span class="platform-chip">Facebook</span>
         <span class="platform-chip">Instagram</span>
         <span class="platform-chip">X / Twitter</span>
+        <span class="platform-chip">Bilibili</span>
         <span class="platform-chip">Pinterest</span>
         <span class="platform-chip">Reddit</span>
-        <span class="platform-chip">Bilibili</span>
         <span class="platform-chip">Vimeo</span>
         <span class="platform-chip">Link trực tiếp</span>
       </div>
@@ -179,7 +181,7 @@
         <div class="preview-meta">
           <div class="meta-top-row">
             <span id="preview-type-badge" class="pill-type">Video</span>
-            <span id="preview-ffmpeg-note" class="pill-subtle hidden">Hỗ trợ ghép HD (FFmpeg)</span>
+            <span id="preview-ffmpeg-note" class="pill-subtle hidden">Chuẩn hóa HD / H.264</span>
           </div>
           <h2 id="preview-title" class="preview-title"></h2>
           <div class="meta-stats">
@@ -219,51 +221,115 @@
       <div id="panel-image" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-image"></div>
     </section>
 
-    <!-- Recent History -->
+    <!-- Ephemeral Session History -->
     <section id="history-section" class="history-section hidden" aria-labelledby="history-heading">
       <div class="section-head">
-        <h2 id="history-heading">Phân tích gần đây</h2>
-        <button type="button" id="btn-clear-history" class="text-btn">Xóa lịch sử</button>
+        <div class="section-head-left">
+          <h2 id="history-heading">Phiên hiện tại</h2>
+          <span class="privacy-tag">Chỉ lưu tạm trên tab này</span>
+        </div>
+        <button type="button" id="btn-clear-history" class="text-btn">Xóa ngay</button>
       </div>
       <div id="history-list" class="history-grid"></div>
     </section>
 
-    <!-- Feature Cards -->
-    <section class="features-section" aria-label="Tính năng nổi bật">
-      <div class="feature-grid">
-        <article class="feature-card">
-          <div class="feature-icon rose" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-          </div>
-          <h3>Xem trước đầy đủ</h3>
-          <p>Hiển thị thumbnail rõ nét, thời lượng video, kênh đăng tải và dung lượng ước tính trước khi quyết định tải.</p>
+    <!-- How It Works -->
+    <section id="how-it-works" class="landing-section" aria-labelledby="steps-heading">
+      <div class="section-center-head">
+        <span class="section-kicker">Đơn giản &amp; Tức thì</span>
+        <h2 id="steps-heading">Chỉ 3 bước để lưu video, ảnh về máy</h2>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card">
+          <span class="step-num">01</span>
+          <h3>Sao chép &amp; Dán link</h3>
+          <p>Dán trực tiếp link web hoặc nguyên đoạn chia sẻ từ app TikTok, Douyin, Bilibili, Facebook, YouTube.</p>
         </article>
+        <article class="step-card">
+          <span class="step-num">02</span>
+          <h3>Xem trước &amp; Chọn chất lượng</h3>
+          <p>Kiểm tra thumbnail, thời lượng và dung lượng từng độ phân giải (từ 360p, 720p, 1080p đến 2K/4K/8K).</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">03</span>
+          <h3>Tải gọn <code>weini*.mp4</code></h3>
+          <p>Nhấn Tải xuống để nhận tệp gọn gàng, sạch logo, chuẩn MP4 H.264 phát mượt trên mọi thiết bị.</p>
+        </article>
+      </div>
+    </section>
 
+    <!-- Feature Bento Grid -->
+    <section id="features" class="landing-section" aria-labelledby="features-heading">
+      <div class="section-center-head">
+        <span class="section-kicker">Tối ưu toàn diện</span>
+        <h2 id="features-heading">Vì sao nên dùng WEINI?</h2>
+      </div>
+      <div class="feature-grid">
         <article class="feature-card">
           <div class="feature-icon blue" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18" />
-              <line x1="7" y1="2" x2="7" y2="22" />
-              <line x1="17" y1="2" x2="17" y2="22" />
-              <line x1="2" y1="12" x2="22" y2="12" />
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
             </svg>
           </div>
-          <h3>Đa định dạng &amp; Chất lượng</h3>
-          <p>Lựa chọn độ phân giải video (4K/1080p/720p/480p), tách âm thanh MP3/M4A hoặc tải ảnh gốc độ phân giải cao.</p>
+          <h3>Tốc độ tải tối đa</h3>
+          <p>Stream trực tiếp từ máy chủ CDN với video MP4 có sẵn và tăng tốc tải đa luồng cho video HD/4K.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon cyan" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+              <line x1="8" y1="21" x2="16" y2="21" />
+              <line x1="12" y1="17" x2="12" y2="21" />
+            </svg>
+          </div>
+          <h3>Không bao giờ lỗi HEVC</h3>
+          <p>Tự động ưu tiên và chuẩn hóa codec H.264 + AAC để mở mượt ngay trên Windows Media Player, iPhone, Android và CapCut.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon violet" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </div>
+          <h3>Riêng tư tuyệt đối</h3>
+          <p>Không tài khoản, không lưu lịch sử trên máy chủ. Mọi phiên tải tách biệt hoàn toàn giữa các thiết bị và tự xóa khi đóng tab.</p>
         </article>
 
         <article class="feature-card">
           <div class="feature-icon emerald" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <circle cx="12" cy="12" r="10" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
             </svg>
           </div>
-          <h3>An toàn &amp; Sẵn sàng Deploy</h3>
-          <p>Hỗ trợ chạy ngay tại localhost hoặc triển khai miễn phí lên Firebase Hosting kết hợp Hugging Face Spaces / Render.</p>
+          <h3>Đa nền tảng Web &amp; App</h3>
+          <p>Hỗ trợ YouTube, TikTok, Douyin không logo, Facebook, Instagram, X/Twitter, Bilibili, Pinterest, Reddit và link trực tiếp.</p>
         </article>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="landing-section" aria-labelledby="faq-heading">
+      <div class="section-center-head">
+        <span class="section-kicker">Câu hỏi thường gặp</span>
+        <h2 id="faq-heading">Giải đáp nhanh</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary>Thiết bị khác có xem được lịch sử video tôi đã tải không?</summary>
+          <p>Tuyệt đối không. WEINI không có cơ sở dữ liệu lưu lịch sử người dùng, không ghi log đường dẫn và tệp tạm trên server bị xóa ngay sau khi gửi xong. Danh sách gần đây chỉ lưu tạm trong tab trình duyệt của chính bạn và tự xóa khi đóng tab.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Tại sao tên file tải về có dạng weini123456.mp4?</summary>
+          <p>Đặt tên gọn chuẩn <code>weini</code> + 6 chữ số giúp tệp sạch đẹp, không bị lỗi ký tự lạ/hashtag dài trên Windows, Mac hay điện thoại và không bao giờ bị ghi đè trùng tên.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Có dán trực tiếp chuỗi chia sẻ từ app Douyin / TikTok / Bilibili được không?</summary>
+          <p>Được! Bạn cứ sao chép nguyên đoạn chữ chia sẻ từ app điện thoại rồi dán thẳng vào ô nhập — WEINI sẽ tự tách đúng liên kết video/ảnh bên trong.</p>
+        </details>
       </div>
     </section>
   </main>
@@ -271,6 +337,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <p>WEINI — Công cụ tải video &amp; ảnh công khai. Chỉ sử dụng cho nội dung không vi phạm bản quyền và không bảo vệ DRM.</p>
+      <button type="button" id="btn-api-settings" class="footer-link-btn">Cài đặt máy chủ API</button>
     </div>
   </footer>
 
@@ -287,7 +354,7 @@
         </button>
       </div>
       <p class="modal-desc">
-        Để trống nếu đang chạy cùng máy chủ (Localhost hoặc All-in-One Docker). Khi deploy Frontend lên Firebase Hosting, nhập URL Backend (ví dụ: <code>https://ten-space.hf.space</code>).
+        Để trống để dùng trực tiếp máy chủ hiện tại (mặc định). Chỉ cần nhập nếu bạn muốn kết nối tới một máy chủ Backend API riêng.
       </p>
       <label for="api-base-input" class="field-label">URL Backend API</label>
       <input id="api-base-input" type="url" class="modal-input" placeholder="Để trống = dùng máy chủ hiện tại" />
