@@ -13,14 +13,15 @@ def test_health_endpoint():
     assert res.status_code == 200
     body = res.json()
     assert body["status"] == "ok"
-    assert body["service"] == "clipdrop-media-downloader"
+    assert body["service"] == "weini-media-downloader"
     assert body["ffmpeg_available"] is True
 
 
 def test_root_serves_html():
     res = client.get("/")
     assert res.status_code == 200
-    assert "ClipDrop" in res.text
+    assert "WEINI" in res.text
+    assert "/logo.png" in res.text
 
 
 def test_ssrf_blocks_localhost_and_private_ips():

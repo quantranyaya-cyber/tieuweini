@@ -52,7 +52,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="ClipDrop — Multi-Platform Media Downloader API",
+    title="WEINI — Multi-Platform Media Downloader API",
     version="1.1.0",
     description="API phân tích xem trước và tải video, âm thanh, ảnh đa nền tảng (riêng tư, đa thiết bị).",
     lifespan=lifespan,
@@ -72,7 +72,7 @@ app.add_middleware(
 def health_check():
     return {
         "status": "ok",
-        "service": "clipdrop-media-downloader",
+        "service": "weini-media-downloader",
         "ffmpeg_available": is_ffmpeg_available(),
     }
 

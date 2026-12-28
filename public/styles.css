@@ -142,6 +142,16 @@ body {
   color: var(--color-foreground);
 }
 
+.brand-logo {
+  height: 44px;
+  width: auto;
+  max-width: 72px;
+  border-radius: 10px;
+  object-fit: cover;
+  display: block;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+}
+
 .brand-mark {
   width: 40px;
   height: 40px;
