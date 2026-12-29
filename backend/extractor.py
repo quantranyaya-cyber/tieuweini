@@ -351,6 +351,23 @@ def _parse_html_media(base_url: str, html: str) -> InspectResponse:
     )
 
 
+def _get_writable_cookiefile() -> Optional[str]:
+    """Return a writable copy of configured yt-dlp cookiefile (e.g. Render Secret File /etc/secrets/cookies.txt)."""
+    candidates = [
+        os.getenv("YTDLP_COOKIEFILE", "").strip(),
+        "/etc/secrets/cookies.txt",
+    ]
+    src = next((p for p in candidates if p and os.path.isfile(p)), None)
+    if not src:
+        return None
+    dst = os.path.join(tempfile.gettempdir(), "weini_ytdlp_cookies.txt")
+    try:
+        shutil.copyfile(src, dst)
+        return dst
+    except Exception:
+        return src
+
+
 def _extract_with_ytdlp(url: str) -> Dict[str, Any]:
     ydl_opts: Dict[str, Any] = {
         "quiet": True,
@@ -364,6 +381,9 @@ def _extract_with_ytdlp(url: str) -> Dict[str, Any]:
     ffmpeg_path = get_ffmpeg_path()
     if ffmpeg_path:
         ydl_opts["ffmpeg_location"] = ffmpeg_path
+    cookiefile = _get_writable_cookiefile()
+    if cookiefile:
+        ydl_opts["cookiefile"] = cookiefile
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         return ydl.extract_info(url, download=False)
@@ -981,6 +1001,9 @@ def download_with_ytdlp_to_temp(url: str, format_id: str, force_h264: bool = Fal
     if ffmpeg_path:
         ydl_opts["ffmpeg_location"] = ffmpeg_path
         ydl_opts["merge_output_format"] = "mp4"
+    cookiefile = _get_writable_cookiefile()
+    if cookiefile:
+        ydl_opts["cookiefile"] = cookiefile
 
     last_exc: Optional[Exception] = None
     for attempt in range(3):
