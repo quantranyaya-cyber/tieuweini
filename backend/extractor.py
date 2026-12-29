@@ -877,13 +877,21 @@ def inspect_media_url(raw_url: str) -> InspectResponse:
             images=images,
         )
     except yt_dlp.utils.DownloadError as exc:
-        err_msg = str(exc).lower()
-        if "cookie" in err_msg or "login" in err_msg or "sign in" in err_msg:
-            platform = _guess_platform(url, "Nền tảng này")
+        err_msg = str(exc)
+        err_lower = err_msg.lower()
+        platform = _guess_platform(url, "Nền tảng này")
+        if "cookie" in err_lower or "login" in err_lower or "sign in" in err_lower:
             raise ExtractionError(
                 f"{platform} yêu cầu đăng nhập hoặc cookie trình duyệt chống bot nên không thể trích xuất công khai tự động.",
                 403,
             ) from exc
+        if platform == "YouTube":
+            if "429" in err_lower or "too many requests" in err_lower:
+                raise ExtractionError(
+                    "YouTube đang tạm giới hạn tần suất (HTTP 429) trên IP máy chủ. Hãy thử lại sau vài phút.",
+                    429,
+                ) from exc
+            raise ExtractionError(f"YouTube không thể trích xuất video này: {err_msg[:220]}", 400) from exc
         return _inspect_direct_or_html(url)
     except ExtractionError:
         raise
