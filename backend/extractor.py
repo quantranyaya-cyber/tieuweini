@@ -376,6 +376,8 @@ def _extract_with_ytdlp(url: str) -> Dict[str, Any]:
         "noplaylist": True,
         "extract_flat": False,
         "socket_timeout": 20,
+        "js_runtimes": {"node": {}},
+        "remote_components": ["ejs:github"],
         "http_headers": {"User-Agent": DEFAULT_USER_AGENT},
     }
     ffmpeg_path = get_ffmpeg_path()
@@ -1001,6 +1003,8 @@ def download_with_ytdlp_to_temp(url: str, format_id: str, force_h264: bool = Fal
         "noplaylist": True,
         "socket_timeout": 20,
         "concurrent_fragment_downloads": 8,
+        "js_runtimes": {"node": {}},
+        "remote_components": ["ejs:github"],
         "retries": 3,
         "extractor_retries": 3,
         "fragment_retries": 3,
